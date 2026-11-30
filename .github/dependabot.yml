@@ -23,7 +23,8 @@ updates:
         dependency-type: development
         update-types: [minor, patch]
     ignore:
-      # @types/node follows the Node version in .nvmrc, which is the one the action runs on
-      # (`using: node24`). Move it by hand when the runtime moves.
+      # @types/node follows the Node version the action runs on (`using: node24`) and the package
+      # supports (`engines`), not the newer one in .nvmrc that development and CI use. Move it by
+      # hand when the runtime moves.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']

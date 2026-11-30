@@ -1,7 +1,8 @@
 # Cuts a release once Quality passes on main, with semantic-release:
 #
-#   - it reads the Conventional Commits since the last vX.Y.Z tag: `fix` cuts a patch, `feat` a
-#     minor, a `BREAKING CHANGE:` footer a major, anything else nothing;
+#   - it reads the Conventional Commits since the last vX.Y.Z tag: `fix`, `build(deps)` and
+#     `chore(deps)` cut a patch, `feat` a minor, a `BREAKING CHANGE:` footer a major, anything
+#     else nothing;
 #   - it publishes the package `evalmark` to npm at that version, with the committed dist/, through
 #     npm trusted publishing (OIDC, no token) with provenance;
 #   - it commits the version in package.json as `chore(release): X.Y.Z [skip ci]`, tags that

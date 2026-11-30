@@ -370,7 +370,7 @@ The JSON Schema checks a file in your editor. Name it in the file:
 
 ## The CLI
 
-The same package has the `evalmark` command. It runs on Node 24 and installs nothing else:
+The same package has the `evalmark` command. It runs on Node 24 or later and installs nothing else:
 
 ```sh
 npx evalmark preview   # serve the dashboard of the evalmark branch of this clone
@@ -415,7 +415,8 @@ virtual machine's host, and `--host <address>` one address.
 ## Versions
 
 Each release is a tag, cut by semantic-release from the commit messages once the checks pass on
-`main`: `fix` makes a patch, `feat` a minor version, a breaking change a major one.
+`main`: `fix` or a dependency update makes a patch, `feat` a minor version, a breaking change a
+major one.
 
 - `jboix/evalmark@v1` follows every 1.x release: fixes and features, never a breaking change.
 - `jboix/evalmark@v1.2.3` stays on one release.
