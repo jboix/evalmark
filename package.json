@@ -1,6 +1,6 @@
 {
   "name": "evalmark",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Eval history for your repository: record every run on a branch, explore it on a static site.",
   "keywords": [
     "evals",
