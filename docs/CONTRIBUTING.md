@@ -5,7 +5,8 @@ and agents also follow [AGENTS.md](../AGENTS.md).
 
 ## Setup
 
-Node 24 (`.nvmrc`) and pnpm (`corepack enable`).
+Node 26 (`.nvmrc`) and pnpm (`npm install --global pnpm`: Node 26 ships without corepack). The
+action and the published package still run on Node 24 or later.
 
 ```sh
 pnpm install
@@ -57,8 +58,9 @@ Document it in [the result format](result-format.md).
 ## Commits and releases
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org). `fix` releases a
-patch, `feat` a minor version, a `BREAKING CHANGE:` footer a major one; other types release
-nothing.
+patch, `feat` a minor version, a `BREAKING CHANGE:` footer a major one. `build(deps)` and
+`chore(deps)` release a patch too: use them for a dependency update that changes `dist/`. Other
+types release nothing, `build(deps-dev)` and `ci(deps)` from Dependabot included.
 
 Once Quality passes on `main`, the Release workflow runs semantic-release: it commits the version,
 tags `vX.Y.Z`, publishes to npm, creates the GitHub Release and moves `v1`.

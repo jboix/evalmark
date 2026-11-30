@@ -41,8 +41,11 @@ pnpm run evalmark …   # the CLI from its sources: record, import, preview, dem
 - No secret in a URL, a file or a log. Git gets the token through `http.extraheader`.
 - The dashboard is static: no server, no CDN, no inline script, no `eval`, no
   `dangerouslySetInnerHTML`. It renders stored text as text.
-- Everything runs on Node 24: `node:` modules, never `Bun`. Scripts and the CLI run from
+- Everything runs on Node: `node:` modules, never `Bun`. Scripts and the CLI run from
   their sources with `node`, which strips types: erasable syntax only (`erasableSyntaxOnly`).
+- Development and CI run on Node 26 (`.nvmrc`), which semantic-release needs. The action
+  (`using: node24`) and the package (`engines`) run on Node 24 or later: shipped code uses nothing
+  newer, so `@types/node` and the tsdown target stay on 24.
 - `src/site/` imports only types from the zod schemas, so the bundle ships without zod.
 - The dashboard keeps what [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) says. A new view or
   state goes into `test/browser/dashboard.tsx`, so axe-core checks it. Never skip a rule or an
@@ -84,6 +87,8 @@ Documentation, comments, commit messages and user-facing strings use direct lang
   release: `fix` a patch, `feat` a minor version, a `BREAKING CHANGE:` footer a major one
   (semantic-release, run by the Release workflow once Quality passes on `main`). A `!` after the
   type is not read: write the footer.
+- A dependency update that changes what ships is `build(deps)` or `chore(deps)`, which releases a
+  patch. Dependabot's `build(deps-dev)` and `ci(deps)` release nothing.
 - Small commits, each passing `pnpm run verify`.
 - Husky runs Biome on staged files before a commit, commitlint on the message, and
   `pnpm run verify` before a push. Do not skip hooks.

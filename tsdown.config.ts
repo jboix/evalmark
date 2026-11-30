@@ -6,7 +6,10 @@
  */
 import { defineConfig, type UserConfig } from 'tsdown';
 
-/** What every bundle shares: Node 24, ESM, `.js` names without hashes, so `dist/` is stable. */
+/**
+ * What every bundle shares: ESM, `.js` names without hashes, so `dist/` is stable, and Node 24 as
+ * the target, the oldest Node the action and the package run on, whatever Node builds them.
+ */
 const node = {
   platform: 'node',
   target: 'node24',

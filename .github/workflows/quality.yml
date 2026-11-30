@@ -61,3 +61,19 @@ jobs:
 
       - name: Check that dist matches the sources
         run: pnpm run check:dist
+
+      # Development and CI run on the Node in .nvmrc. The action (`using: node24`) and the package
+      # (`engines`) run on Node 24, so the tests and the built CLI run there too.
+      - name: Set up Node.js 24, the oldest the action and the package run on
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Test on Node 24
+        run: pnpm run test:node
+
+      - name: Run the built CLI on Node 24
+        run: |
+          node --version
+          node dist/cli.js demo --no-serve --dir "${RUNNER_TEMP}/demo"
+          node dist/cli.js record --result test/fixtures/result.json --dir "${RUNNER_TEMP}/record"
