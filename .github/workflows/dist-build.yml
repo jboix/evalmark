@@ -1,0 +1,63 @@
+# The first half of the dist rebuild on a Dependabot pull request.
+#
+# Dependabot changes only package.json and pnpm-lock.yaml. A new version of a build tool or of a
+# bundled dependency changes the bundles, so the committed dist/ goes stale and Quality fails on
+# `check:dist`.
+#
+# This workflow builds dist/ on Dependabot's branch and keeps it as an artifact. It runs the
+# updated dependencies, so it holds no secret and cannot push. The Commit dist workflow takes the
+# artifact from here and commits it.
+name: Build dist
+
+on:
+  push:
+    branches: ['dependabot/npm_and_yarn/**']
+
+permissions: {}
+
+concurrency:
+  group: dist-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build dist
+    # Only Dependabot's own pushes. The regen bot's commit lands on the same branch, and its dist/
+    # is current by construction.
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+
+      # The same install as Quality, so `check:dist` there builds the same bytes.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: '0'
+
+      - name: Build
+        run: pnpm run build
+
+      # All of dist/, changed or not: the commit job compares it itself.
+      - name: Keep dist
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 1

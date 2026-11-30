@@ -1,0 +1,118 @@
+# The second half of the dist rebuild on a Dependabot pull request. The Build dist workflow ran
+# the updated dependencies and left dist/ as an artifact. This workflow commits it to Dependabot's
+# branch as the regen bot, a GitHub App that can write repository contents and nothing else.
+#
+# A push by the workflow's own GITHUB_TOKEN starts no workflow, so Quality would never run on the
+# new commit. A push by an App does start it, and Quality builds dist/ again from the branch and
+# compares: the artifact is checked like a contributor's dist/.
+#
+# A `workflow_run` workflow always runs the file on the default branch, and the `regen`
+# environment hands its secrets to main alone. A pull request can therefore neither change these
+# steps nor reach the App's key. This job runs no code from the branch: it copies files into dist/
+# and commits them.
+#
+# Setup, once: install the App on this repository with read and write access to contents, create
+# the `regen` environment, limit it to the main branch, and give it the secrets
+# REGEN_APP_CLIENT_ID and REGEN_APP_PRIVATE_KEY.
+name: Commit dist
+
+on:
+  workflow_run:
+    workflows: [Build dist]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: dist-commit-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  commit:
+    name: Commit dist
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: regen
+    permissions:
+      contents: read # the App's token writes, not this one
+      actions: read # reads the artifact of the Build dist run
+    steps:
+      # The commit dist/ was built from, not the branch's head: if Dependabot pushed again since,
+      # the push below is refused, and the newer push has its own Build dist run.
+      - name: Check out the commit dist was built from
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Fetch dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # The artifact comes from a run of updated dependencies, so it is copied as data: regular
+      # files only, into dist/ only. An artifact keeps no file mode, so `core.fileMode=false`
+      # leaves each file the mode it has in the repository, such as the executable dist/cli.js.
+      - name: Take dist and nothing else
+        id: dist
+        env:
+          BUILT: ${{ runner.temp }}/dist
+        run: |
+          if [ -n "$(find "$BUILT" ! -type f ! -type d -print -quit)" ]; then
+            echo "::error::the artifact holds something other than regular files"
+            exit 1
+          fi
+          rm -rf dist
+          mkdir dist
+          cp -R -- "$BUILT/." dist/
+          git -c core.fileMode=false add --all -- dist
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --cached --stat
+          fi
+
+      - name: Mint the regen bot token
+        if: steps.dist.outputs.changed == 'true'
+        id: bot-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.REGEN_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REGEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+
+      # `build(deps)` releases a patch once the pull request is merged: dist/ is what ships.
+      # `[dependabot skip]` lets Dependabot rebase over this commit. A rebase drops it, and the
+      # two workflows build and commit dist/ again. The token reaches git through `GIT_CONFIG_*`
+      # variables, never a URL or the command line.
+      - name: Commit and push as the regen bot
+        if: steps.dist.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+          SLUG: ${{ steps.bot-token.outputs.app-slug }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          id="$(gh api "/users/${SLUG}[bot]" --jq .id)"
+          git config user.name "${SLUG}[bot]"
+          git config user.email "${id}+${SLUG}[bot]@users.noreply.github.com"
+          git commit --quiet \
+            -m "build(deps): rebuild dist with the updated dependencies" \
+            -m "The dependency update changes the bundles in dist/, which is committed." \
+            -m "dist/ is built again from this branch." \
+            -m "[dependabot skip]"
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 --wrap=0)"
+          echo "::add-mask::${basic}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${basic}"
+          git push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${BRANCH}"
