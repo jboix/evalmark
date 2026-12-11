@@ -4,12 +4,12 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node
 import { createHash, randomBytes } from "node:crypto";
 import { deflateSync, gunzipSync, gzipSync, inflateRawSync, zstdDecompressSync } from "node:zlib";
 import { createReadStream, existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { pipeline } from "node:stream";
+import { spawnSync } from "node:child_process";
 // node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js
 function getEnumValues(entries) {
 	const numericValues = Object.values(entries).filter((v) => typeof v === "number");
@@ -199,8 +199,8 @@ function optionalKeys(shape) {
 }
 const NUMBER_FORMAT_RANGES = /*@__PURE__*/ (() => ({
 	safeint: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
-	int32: [-2147483648, 2147483647],
-	uint32: [0, 4294967295],
+	int32: [-0x80000000, 0x7fffffff],
+	uint32: [0, 0xffffffff],
 	float32: [-34028234663852886e22, 34028234663852886e22],
 	float64: [-Number.MAX_VALUE, Number.MAX_VALUE]
 }))();
@@ -2309,9 +2309,7 @@ function mergeValues(a, b) {
 		};
 		const newArray = [];
 		for (let index = 0; index < a.length; index++) {
-			const itemA = a[index];
-			const itemB = b[index];
-			const sharedValue = mergeValues(itemA, itemB);
+			const sharedValue = mergeValues(a[index], b[index]);
 			if (!sharedValue.valid) return {
 				valid: false,
 				mergeErrorPath: [index, ...sharedValue.mergeErrorPath]
@@ -4255,8 +4253,7 @@ const neverProcessor = (_schema, _ctx, json, _params) => {
 	json.not = {};
 };
 const enumProcessor = (schema, _ctx, json, _params) => {
-	const def = schema._zod.def;
-	const values = getEnumValues(def.entries);
+	const values = getEnumValues(schema._zod.def.entries);
 	if (values.length === 0) {
 		json.not = {};
 		return;
@@ -6015,14 +6012,14 @@ function transcriptOf(messages) {
 */
 /** The largest 16-bit and 32-bit values, which mean "see the ZIP64 record". */
 const max16 = 65535;
-const max32 = 4294967295;
+const max32 = 0xffffffff;
 /** The signatures of the records the reader reads. */
 const signatures = {
 	local: 67324752,
 	central: 33639248,
-	end: 101010256,
-	end64: 101075792,
-	locator64: 117853008
+	end: 0x6054b50,
+	end64: 0x6064b50,
+	locator64: 0x7064b50
 };
 /**
 * Whether bytes start like a zip archive.
@@ -8995,7 +8992,7 @@ const demoCases = [
 * @returns The next state and its value, from 0 included to 1 excluded.
 */
 function mulberry32(state) {
-	const next = state + 1831565813 >>> 0;
+	const next = state + 0x6d2b79f5 >>> 0;
 	let mixed = Math.imul(next ^ next >>> 15, next | 1);
 	mixed ^= mixed + Math.imul(mixed ^ mixed >>> 7, mixed | 61);
 	return {
@@ -9041,7 +9038,7 @@ const signature = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
 /** The CRC-32 table of the polynomial PNG uses. */
 const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
 	let value = index;
-	for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 3988292384 ^ value >>> 1 : value >>> 1;
+	for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ value >>> 1 : value >>> 1;
 	return value >>> 0;
 });
 /**
@@ -9051,9 +9048,9 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
 * @returns The checksum, unsigned.
 */
 function crc32(bytes) {
-	let crc = 4294967295;
+	let crc = 0xffffffff;
 	for (const byte of bytes) crc = (crcTable[(crc ^ byte) & 255] ?? 0) ^ crc >>> 8;
-	return (crc ^ 4294967295) >>> 0;
+	return (crc ^ 0xffffffff) >>> 0;
 }
 /**
 * One PNG chunk: its length, type, data and checksum.
@@ -9465,7 +9462,7 @@ const painters = {
 * @returns The seed.
 */
 function seedOf(text) {
-	let hash = 2166136261;
+	let hash = 0x811c9dc5;
 	for (const character of text) hash = Math.imul(hash ^ (character.codePointAt(0) ?? 0), 16777619);
 	return hash >>> 0;
 }
