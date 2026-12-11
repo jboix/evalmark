@@ -419,8 +419,8 @@ function optionalKeys(shape) {
 }
 const NUMBER_FORMAT_RANGES = /*@__PURE__*/ (() => ({
 	safeint: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
-	int32: [-2147483648, 2147483647],
-	uint32: [0, 4294967295],
+	int32: [-0x80000000, 0x7fffffff],
+	uint32: [0, 0xffffffff],
 	float32: [-34028234663852886e22, 34028234663852886e22],
 	float64: [-Number.MAX_VALUE, Number.MAX_VALUE]
 }))();
@@ -2529,9 +2529,7 @@ function mergeValues(a, b) {
 		};
 		const newArray = [];
 		for (let index = 0; index < a.length; index++) {
-			const itemA = a[index];
-			const itemB = b[index];
-			const sharedValue = mergeValues(itemA, itemB);
+			const sharedValue = mergeValues(a[index], b[index]);
 			if (!sharedValue.valid) return {
 				valid: false,
 				mergeErrorPath: [index, ...sharedValue.mergeErrorPath]
@@ -4475,8 +4473,7 @@ const neverProcessor = (_schema, _ctx, json, _params) => {
 	json.not = {};
 };
 const enumProcessor = (schema, _ctx, json, _params) => {
-	const def = schema._zod.def;
-	const values = getEnumValues(def.entries);
+	const values = getEnumValues(schema._zod.def.entries);
 	if (values.length === 0) {
 		json.not = {};
 		return;
@@ -6235,14 +6232,14 @@ function transcriptOf(messages) {
 */
 /** The largest 16-bit and 32-bit values, which mean "see the ZIP64 record". */
 const max16 = 65535;
-const max32 = 4294967295;
+const max32 = 0xffffffff;
 /** The signatures of the records the reader reads. */
 const signatures = {
 	local: 67324752,
 	central: 33639248,
-	end: 101010256,
-	end64: 101075792,
-	locator64: 117853008
+	end: 0x6054b50,
+	end64: 0x6064b50,
+	locator64: 0x7064b50
 };
 /**
 * Whether bytes start like a zip archive.
